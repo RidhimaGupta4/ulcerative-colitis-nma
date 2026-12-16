@@ -1,0 +1,114 @@
+\documentclass[14pt]{extarticle}
+\usepackage[none]{hyphenat}
+\usepackage[a3paper,landscape,margin=1.1cm,top=0.9cm,bottom=0.8cm]{geometry}
+\usepackage{graphicx,xcolor,booktabs,array,enumitem,fancyvrb}
+\usepackage[T1]{fontenc}
+\usepackage{helvet}
+\usepackage[most]{tcolorbox}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{accent}{HTML}{0B5C8C}
+\definecolor{soft}{HTML}{E9F1F6}
+\definecolor{warn}{HTML}{7A4B00}
+\definecolor{warnsoft}{HTML}{FBF3E4}
+\definecolor{amber}{HTML}{C98B00}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlist{nosep,leftmargin=1.1em,itemsep=2pt}
+
+\newcommand{\sect}[2]{\vspace{3pt}{\colorbox{accent}{\parbox{\dimexpr\linewidth-2\fboxsep}{\color{white}\large\bfseries #1\hspace{0.4em}#2}}}\par\vspace{1pt}}
+\newcommand{\tile}[3]{%
+  \begin{minipage}[t]{0.235\textwidth}\centering
+  \colorbox{soft}{\parbox{\dimexpr\linewidth-2\fboxsep}{\centering\vspace{1pt}
+    {\fontsize{24}{26}\selectfont\bfseries\color{accent} #1}\\[0pt]
+    {\small #2}\\[-2pt]{\footnotesize\color{black!60} #3}\vspace{0pt}}}
+  \end{minipage}}
+\newcommand{\capt}[1]{{\small #1}}
+
+\begin{document}
+\fontsize{13}{15.5}\selectfont\raggedright
+
+% ---------- banner ----------
+\noindent
+\colorbox{accent}{\parbox{\dimexpr\textwidth-2\fboxsep}{%
+\vspace{2pt}
+{\fontsize{27}{30}\selectfont\bfseries\color{white} Comparing ulcerative colitis treatments that were never tested head to head}\\[2pt]
+{\fontsize{15.5}{18}\selectfont\color{white} Rebuilding a published Bayesian network meta-analysis from its trial data, in BUGS and JAGS}\\[3pt]
+{\large\color{white} Ridhima Gupta \quad|\quad MSc Statistics with Data Science, University of Edinburgh \quad|\quad github.com/RidhimaGupta4}
+\vspace{2pt}}}
+
+\vspace{3pt}
+\noindent\fcolorbox{warn}{warnsoft}{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule}{\small\textbf{A reproduction of a published analysis, not original research.} Source: Panaccione et al., \emph{Crohn's \& Colitis 360} 2023;5(2):otad009, doi:10.1093/crocol/otad009. Not medical advice.}}
+
+\vspace{4pt}
+% ---------- key numbers ----------
+\noindent
+\tile{18 trials}{39 arms, 12 treatments incl.\ placebo}{biologic-naive adults, clinical remission}\hfill
+\tile{11 of 11}{odds ratios within 2.6\% of the published values}{published values read from a figure}\hfill
+\tile{R-hat $\le$ 1.003}{3 chains, 30,000 saved draws}{min.\ effective sample size 1,310}\hfill
+\tile{DIC 70.5 vs 71.6}{fixed vs random effects}{they fit about equally well}
+
+\vspace{3pt}
+\noindent
+% ---------- column 1 ----------
+\begin{minipage}[t]{0.29\textwidth}\raggedright
+\sect{1}{The problem}
+Several advanced drugs exist for moderate to severe ulcerative colitis. Each was tested against placebo in its own trial, almost never against each other. \textbf{Network meta-analysis} compares drugs \emph{through} the placebo arms they share, and a Bayesian version returns a range of plausible values, not a single number.
+
+\sect{2}{The data}
+\begin{center}
+\includegraphics[width=0.68\linewidth]{../figures/poster_network.png}\\[-1pt]
+\capt{Every trial includes placebo, so the network is a star. Line width = trials; circle area = patients. Counts come from the paper's supplementary appendix.}
+\end{center}
+
+\sect{3}{The model, in BUGS}
+\begin{tcolorbox}[colback=soft,colframe=accent!40,boxrule=0.4pt,left=3pt,right=3pt,top=2pt,bottom=2pt,arc=1pt]
+\begin{Verbatim}[fontsize=\footnotesize,commandchars=\\\{\}]
+\textcolor{accent}{# events ~ binomial in each arm}
+r[i,k] ~ dbin(p[i,k], n[i,k])
+\textcolor{accent}{# trial baseline + treatment effect}
+logit(p[i,k]) <- mu[i] + delta[i,k]
+\textcolor{accent}{# trial effects scatter around d}
+delta[i,k] ~ dnorm(md[i,k], taud[i,k])
+md[i,k] <- d[t[i,k]] - d[t[i,1]] + sw[i,k]
+\textcolor{accent}{# vague priors}
+d[k] ~ dnorm(0, .0001)
+sd ~ dunif(0, 5)
+\end{Verbatim}
+\end{tcolorbox}
+\capt{Excerpt of \texttt{models/random\_effects.bug}, the NICE DSU TSD2 form with the multi-arm correction. A fixed-effect version drops the trial-level scatter. Both run in JAGS: 3 chains, 20,000 burn-in.}
+\end{minipage}\hfill
+% ---------- column 2 ----------
+\begin{minipage}[t]{0.375\textwidth}\raggedright
+\sect{4}{Result: the published estimates are reproduced}
+\begin{center}
+\includegraphics[width=0.92\linewidth]{../figures/poster_forest.png}\\[-1pt]
+\end{center}
+\capt{Odds ratio for remission vs placebo (above 1 = more remission); bars are 95\% credible intervals. All 11 medians agree with the published values within 2.6\%; those were read by eye from a figure in the appendix.}
+
+\sect{5}{What the data say}
+Every regimen has a median odds ratio above 1. Upadacitinib 45\,mg is largest (9.8; 95\% credible interval 4.0 to 27.4) but very uncertain. For filgotinib, ustekinumab and adalimumab the interval reaches about 1 or just below: little or no benefit remains plausible.
+
+\end{minipage}\hfill
+% ---------- column 3 ----------
+\begin{minipage}[t]{0.30\textwidth}\raggedright
+\sect{6}{Does it hold up under other choices?}
+\begin{center}
+\includegraphics[width=0.95\linewidth]{../figures/poster_robustness.png}\\[-1pt]
+\end{center}
+\capt{Four analyses agree within 8\% for ten regimens and within 15\% for upadacitinib (frequentist 8.9, half-normal prior 10.2). Between-trial SD median: 0.25 (uniform prior), 0.20 (half-normal).}
+\begin{tcolorbox}[colback=warnsoft,colframe=warn,boxrule=0.8pt,left=4pt,right=4pt,top=2pt,bottom=2pt,arc=1pt,title={\bfseries\large Limits: read these first},coltitle=white,fonttitle=\color{white}]
+\small
+\begin{itemize}
+\item \textbf{No consistency check.} All trials include placebo, so there are no loops; active-vs-active comparisons rest on similar trial populations.
+\item \textbf{Data not verified} against the original trial papers; checked for internal consistency only.
+\item \textbf{Industry involvement:} several authors work for AbbVie (upadacitinib); trials were industry-sponsored.
+\item \textbf{Heterogeneity} is poorly estimated from 18 trials.
+\item \textbf{Rankings} are not evidence of superiority. One outcome, one population.
+\end{itemize}
+\end{tcolorbox}
+
+\vspace{4pt}
+{\footnotesize Code, models and write-up: \texttt{github.com/RidhimaGupta4/ulcerative-colitis-nma}}
+\end{minipage}
+\end{document}

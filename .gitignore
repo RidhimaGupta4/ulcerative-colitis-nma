@@ -1,0 +1,12 @@
+.Rhistory
+.RData
+.Rproj.user/
+__pycache__/
+*.pyc
+*.aux
+*.log
+*.out
+.DS_Store
+
+*.aux
+*.log
